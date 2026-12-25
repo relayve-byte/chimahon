@@ -311,7 +311,64 @@ object AnkiCardCreator {
         fieldOverwriteModes: Map<String, AnkiFieldOverwriteMode> = emptyMap(),
     ): AnkiResult {
         android.util.Log.d(TAG, "addToAnki: deck=$deck, model=$model, forceOpen=$forceOpen, glossaryIndex=$glossaryIndex")
-
+        val naminoriToken = NaminoriPrefs.token(context)
+        if (naminoriToken.isNotBlank()) {
+            val nCloze = if (sentence.isNotEmpty() && offset >= 0) {
+                val boldTarget = selection?.takeIf { it.isNotEmpty() } ?: result.matched
+                buildCloze(sentence, offset, result.term.expression, result.term.reading, boldTarget)
+            } else {
+                null
+            }
+            val nExportMedia = ExportMediaContext()
+            val nExportOptions = withContext(Dispatchers.IO) {
+                val names = (dictionaryOrder + dictionaryCategories.keys).distinct()
+                val sourceTitleByDirName = resolveSourceTitles(context, names)
+                DictionaryExportOptions.create(
+                    glossaries = result.term.glossaries,
+                    dictionaryOrder = dictionaryOrder,
+                    dictionaryCategories = dictionaryCategories,
+                    sourceTitleByDirName = sourceTitleByDirName,
+                )
+            }
+            val nFieldMap = mapOf(
+                "jp" to "{${Marker.EXPRESSION}}",
+                "kana" to "{${Marker.READING}}",
+                "ru" to "{${Marker.GLOSSARY_PLAIN_NO_DICT}}",
+                "src" to "{${Marker.MEDIA_NAME}}",
+                "sent" to "{${Marker.SENTENCE}}",
+            )
+            val nFields = withContext(Dispatchers.Default) {
+                buildFields(
+                    result,
+                    nFieldMap,
+                    nCloze,
+                    media,
+                    null,
+                    null,
+                    null,
+                    selectedDict,
+                    popupSelection,
+                    glossaryIndex,
+                    styles,
+                    nExportMedia,
+                    nExportOptions,
+                )
+            }
+            val outcome = NaminoriClient.mine(
+                token = naminoriToken,
+                deckId = "",
+                jp = nFields["jp"].orEmpty(),
+                kana = nFields["kana"].orEmpty(),
+                ru = nFields["ru"].orEmpty().take(500),
+                sourceTitle = nFields["src"].orEmpty(),
+                snippet = nFields["sent"].orEmpty(),
+            )
+            return when (outcome) {
+                is NaminoriClient.Outcome.Added -> AnkiResult.Success(0L)
+                is NaminoriClient.Outcome.Exists -> AnkiResult.CardExists(0L)
+                is NaminoriClient.Outcome.Failed -> AnkiResult.Error(outcome.message)
+            }
+        }
         val bridge = bridgeFactory(context)
         if (!bridge.hasPermission()) {
             return AnkiResult.PermissionDenied
