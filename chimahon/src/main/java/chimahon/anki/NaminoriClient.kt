@@ -49,7 +49,7 @@ object NaminoriClient {
             client.newCall(request).execute().use { response ->
                 val body = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
-                    return@withContext Outcome.Failed("HTTP ${response.code}")
+                                        return@withContext Outcome.Failed("HTTP ${response.code}: ${body.take(200)}")
                 }
                 val obj = JSONObject(body)
                 val deck = obj.optString("deckName")
