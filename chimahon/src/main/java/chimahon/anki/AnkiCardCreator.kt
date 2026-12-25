@@ -358,8 +358,8 @@ object AnkiCardCreator {
                 token = naminoriToken,
                 deckId = "",
                 jp = nFields["jp"].orEmpty(),
-                kana = nFields["kana"].orEmpty(),
-                ru = nFields["ru"].orEmpty().take(500),
+                kana = nFields["kana"].orEmpty().ifBlank { nFields["jp"].orEmpty() },
+                ru = nFields["ru"].orEmpty().ifBlank { "—" }.take(500),
                 sourceTitle = nFields["src"].orEmpty(),
                 snippet = nFields["sent"].orEmpty(),
             )
